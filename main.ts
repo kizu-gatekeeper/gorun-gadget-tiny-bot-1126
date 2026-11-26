@@ -187,8 +187,16 @@ function onBatch(state: BarsState): OrderInput[] {
     // flat: clear the closed position's bookkeeping, then look for an entry
     ss.entryClose = null;
     ss.peakClose = null;
+    if (ss.pendingEntry) {
+      // A buy decided on batch k fills on batch k + 1, so if the bot is
+      // still flat two batches later the order was rejected (slippage,
+      // weight, cash): stop waiting for it and let the symbol trade
+      // again instead of sitting out the rest of the window.
+      ss.barsHeld += 1;
+      if (ss.barsHeld < 2) continue;
+      ss.pendingEntry = false;
+    }
     ss.barsHeld = 0;
-    if (ss.pendingEntry) continue; // a buy is in flight; wait for its fill
     if (ss.cooldown > 0) continue;
     if (shouldEnter(ss, close)) entryCandidates.push(s.symbol);
   }
